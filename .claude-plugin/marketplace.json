@@ -1,0 +1,15 @@
+{
+  "name": "dataversebackup",
+  "owner": { "name": "Nick Doelman" },
+  "metadata": { "description": "Back up and restore Dataverse developer/sandbox environments via git." },
+  "plugins": [
+    {
+      "name": "dvbackup",
+      "source": "./",
+      "description": "Back up a Dataverse environment (unmanaged solutions, settings, data, Power Pages) into a private git repo and restore it into a new environment, even on another tenant or geography.",
+      "version": "0.1.0",
+      "license": "MIT",
+      "keywords": ["dataverse", "power-platform", "backup", "restore", "power-pages", "alm"]
+    }
+  ]
+}

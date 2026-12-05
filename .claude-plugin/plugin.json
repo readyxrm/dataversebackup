@@ -1,0 +1,8 @@
+{
+  "name": "dvbackup",
+  "description": "Back up a Power Platform Dataverse environment (unmanaged solutions, settings, per-table data, Power Pages) into a private git repo, and restore it into a new environment, even on another tenant or geography.",
+  "version": "0.1.0",
+  "license": "MIT",
+  "keywords": ["dataverse", "power-platform", "backup", "restore", "power-pages", "alm"],
+  "skills": "./skills"
+}

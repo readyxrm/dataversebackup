@@ -123,9 +123,11 @@ def restore_solutions(a):
             xml = f.read()
         with open(sx, "w", encoding="utf-8", newline="") as f:
             f.write(re.sub(r'[ \t]*<RootComponent type="401"[^>]*/>\r?\n?', "", xml))
+        from packfix import fix_filecontent_refs
+        fix_filecontent_refs(pk)
         run(["pac", "solution", "pack", "--zipfile", zp, "--folder", pk, "--packagetype", "Unmanaged"])
         cmd = ["pac", "solution", "import", "--path", zp, "--publish-changes", "--async", "--force-overwrite",
-               "--activate-plugins"]
+               "--activate-plugins", "--max-async-wait-time", str(a.max_wait)]
         sf = os.path.join(a.settings_dir, n + ".settings.json")
         if os.path.exists(sf):
             cmd += ["--settings-file", sf]
@@ -294,6 +296,8 @@ def main():
     c.add_argument("--name", required=True); c.add_argument("--type", default="Sandbox")
     c.add_argument("--region", default="unitedstates"); c.add_argument("--currency", default="USD")
     c.add_argument("--language", default="1033"); c.add_argument("--domain")
+    k = sub.add_parser("check-chars", help="scan the backup for illegal characters in file names and text files")
+    k.add_argument("--src", default=os.getcwd()); k.add_argument("--fix", action="store_true")
     for n in ("users", "solutions", "data", "pages", "verify"):
         p = sub.add_parser(n)
         p.add_argument("--url", required=True); p.add_argument("--tenant")
@@ -305,7 +309,11 @@ def main():
         if n == "solutions":
             p.add_argument("--settings-dir", default="settings-filled")
             p.add_argument("--only", help="comma-separated solution names (resume after a failure)")
+            p.add_argument("--max-wait", type=int, default=120, help="max minutes to wait per solution import")
     a = ap.parse_args()
+    if a.cmd == "check-chars":
+        import charcheck
+        sys.exit(0 if charcheck.report(a.src, a.fix) else 1)
     {"create-env": create_env, "users": restore_users, "solutions": restore_solutions,
      "data": restore_data, "pages": restore_pages, "verify": verify}[a.cmd](a)
 

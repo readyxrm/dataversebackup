@@ -14,5 +14,5 @@ The backup repo contains `RESTORE.md` (full runbook) and `tools/dvbackup/restore
 - Connections for connection references and values for secret env vars (the user must provide; never invent).
 
 ## Steps (from the backup repo root)
-`create-env` -> authenticate to target (`pac auth create`) -> `users` -> fill `settings-filled/*.settings.json` -> `solutions` -> `data --dry-run` then `data` -> `pages` -> `verify`.
+`check-chars` (no illegal characters in any file/asset) -> `create-env` -> authenticate to target (`pac auth create`) -> `users` -> fill `settings-filled/*.settings.json` -> `solutions` -> `data --dry-run` then `data` -> `pages` -> `verify`.
 Stop if `pac org who` is not the intended target. Report failures from `restore-failures.json`, then list manual follow-ups (Power Pages activation, URLs, identity providers, DNS, re-auth of flows).

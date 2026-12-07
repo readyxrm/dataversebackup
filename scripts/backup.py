@@ -1,8 +1,8 @@
 """Back up a Dataverse environment into a (private) git repo.
 
 Usage:
-  python backup.py --out <backup-repo-dir> [--config backup.config.json] [--steps solutions,settings,data,pages]
-                   [--push] [--repo owner/name]
+  python backup.py --out <backup-repo-dir> [--config backup.config.json]   [--steps solutions,settings,data,pages,charcheck]
+                     [--fix-chars] [--push] [--repo owner/name]
 
 Config (optional JSON):
   {"solutions": ["name", ...],        # default: all unmanaged, visible, non-system solutions
@@ -19,6 +19,7 @@ import shutil
 import subprocess
 import sys
 
+import charcheck
 from dv import Dv, assert_pac_env
 from discover import discover, summarize
 
@@ -130,6 +131,10 @@ def backup_solutions(dv, inv, out, cfg):
         run(["pac", "solution", "export", "--name", n, "--path", zp, "--managed", "false", "--overwrite"])
         run(["pac", "solution", "unpack", "--zipfile", zp, "--folder", folder, "--packagetype", "Unmanaged",
              "--allowDelete", "true", "--allowWrite", "true", "--clobber"])
+        from packfix import fix_filecontent_refs
+        _, missing = fix_filecontent_refs(folder)
+        if missing:
+            print("  WARNING: %d filecontent file(s) referenced but absent from the unpacked %s" % (len(missing), n))
         # deployment settings template: env var values + connection reference ids to fill in on restore
         sp = os.path.join(out, "settings", n + ".settings.template.json")
         os.makedirs(os.path.dirname(sp), exist_ok=True)
@@ -352,7 +357,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
     ap.add_argument("--config")
-    ap.add_argument("--steps", default="solutions,settings,data,pages")
+    ap.add_argument("--steps", default="solutions,settings,data,pages,charcheck")
+    ap.add_argument("--fix-chars", action="store_true",
+                    help="auto-fix illegal file-name characters and control characters found by the charcheck step")
     ap.add_argument("--push", action="store_true")
     ap.add_argument("--repo", help="owner/name of the PRIVATE backup repo (created if missing)")
     ap.add_argument("--no-commit", action="store_true")
@@ -384,8 +391,12 @@ def main():
     tools = os.path.join(a.out, "tools")
     os.makedirs(os.path.join(tools, "dvbackup"), exist_ok=True)
     here = os.path.dirname(os.path.abspath(__file__))
-    for fn in ("dv.py", "discover.py", "backup.py", "restore.py"):
+    for fn in ("dv.py", "discover.py", "backup.py", "restore.py", "charcheck.py"):
         shutil.copy(os.path.join(here, fn), os.path.join(tools, "dvbackup", fn))
+    if "charcheck" in steps:
+        print("Character check")
+        if not charcheck.report(a.out, fix=a.fix_chars):
+            sys.exit("Illegal characters found; fix them (or rerun with --fix-chars) before committing. Nothing was committed.")
     if not a.no_commit:
         msg = "Backup %s %s: %d tables, %d rows" % (inv["environment"], datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
                                                    len(counts), sum(counts.values()))

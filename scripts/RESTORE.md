@@ -39,7 +39,7 @@ Run commands from the repo root. Replace `<URL>` with the new environment URL.
 - Different tenant: update tenant-specific values (SharePoint URLs, Azure resource URLs, app registration IDs).
 
 ## 5. Solutions
-`python tools/dvbackup/restore.py solutions --url <URL>` (packs and imports each folder in `solutions/` as unmanaged, alphabetical or by `solution-order.json` – list dependencies first if import fails).
+`python tools/dvbackup/restore.py solutions --url <URL>` (packs and imports each folder in `solutions/` as unmanaged, alphabetical or by `solution-order.json` – list dependencies first if import fails). Resume after a failure with `--only A,B`; large imports can take long, so tune `--max-wait <minutes>` (default 120). File-column names that unpack stored URL-decoded (e.g. a comma vs `%2C`) are fixed automatically before packing (`packfix.py`).
 Then publish all customizations (`pac solution publish`) and re-activate cloud flows if needed.
 
 ## 6. Data
@@ -53,6 +53,9 @@ Then publish all customizations (`pac solution publish`) and re-activate cloud f
 - Activate the site (Power Platform admin center > Power Pages) – URL/website name will differ; update `mspp_` site settings that contain the old URL, custom domain, and DNS.
 - Re-create identity providers/app registrations (client secrets are not backed up) and update redirect URLs.
 - Re-link web roles/contacts for site users; re-configure CDN, WAF and custom certificates.
+
+## 7b. Check for illegal characters
+`python tools/dvbackup/restore.py check-chars` – scans every file name and text file in the backup for illegal characters (Windows-reserved name characters, control chars, invalid UTF-8, U+FFFD, mojibake). Add `--fix` to rename/strip the safe cases. `backup.py` runs the same check (step `charcheck`, `--fix-chars` to auto-fix) before committing and aborts on errors.
 
 ## 8. Verify
 `python tools/dvbackup/restore.py verify --url <URL>` – compares per-table row counts. Also open each app, run each flow, browse the site.

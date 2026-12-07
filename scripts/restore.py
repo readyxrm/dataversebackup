@@ -55,6 +55,18 @@ def connect(a):
 
 # ---------------- environment ----------------
 def create_env(a):
+    # Defaults come from the source environment recorded in manifest.json; explicit flags win.
+    info = (load(os.path.join(a.src, "manifest.json"), {}) or {}).get("environment_info", {})
+    cur = (info.get("currency") or {}).get("code") or info.get("currency_code")
+    a.name = a.name or info.get("name") or info.get("organization_name")
+    a.type = a.type or info.get("type") or "Sandbox"
+    a.region = a.region or info.get("region") or "unitedstates"
+    a.currency = a.currency or cur or "USD"
+    a.language = a.language or str(info.get("language_code") or "1033")
+    if not a.name:
+        sys.exit("--name is required (no source environment name in manifest.json)")
+    print("Creating environment: name=%s type=%s region=%s currency=%s language=%s" %
+          (a.name, a.type, a.region, a.currency, a.language))
     cmd = ["pac", "admin", "create", "--name", a.name, "--type", a.type, "--region", a.region,
            "--currency", a.currency, "--language", a.language]
     if a.domain:
@@ -293,9 +305,10 @@ def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("create-env")
-    c.add_argument("--name", required=True); c.add_argument("--type", default="Sandbox")
-    c.add_argument("--region", default="unitedstates"); c.add_argument("--currency", default="USD")
-    c.add_argument("--language", default="1033"); c.add_argument("--domain")
+    c.add_argument("--name"); c.add_argument("--type")
+    c.add_argument("--region"); c.add_argument("--currency")
+    c.add_argument("--language"); c.add_argument("--domain")
+    c.add_argument("--src", default=os.getcwd(), help="backup repo (its manifest.json supplies defaults)")
     k = sub.add_parser("check-chars", help="scan the backup for illegal characters in file names and text files")
     k.add_argument("--src", default=os.getcwd()); k.add_argument("--fix", action="store_true")
     for n in ("users", "solutions", "data", "pages", "verify"):

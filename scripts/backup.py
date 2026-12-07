@@ -376,6 +376,7 @@ def main():
     summarize(inv)
     write_json(os.path.join(a.out, "manifest.json"), {
         "environment": inv["environment"], "organization": inv["organization"], "version": inv["version"],
+                "environment_info": inv.get("environment_info", {}),
         "backed_up_at": datetime.datetime.now().astimezone().isoformat(), "steps": sorted(steps),
         "tool": "dvbackup/1"})
     counts = {}

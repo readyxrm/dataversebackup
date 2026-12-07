@@ -1,9 +1,10 @@
-"""Inventory a Dataverse environment so the user can choose what to back up.
+﻿"""Inventory a Dataverse environment so the user can choose what to back up.
 
 Usage: python scripts/dvbackup/discover.py [--out inventory.json] [--no-counts]
 """
 import argparse
 import json
+import re
 import sys
 
 from dv import Dv
@@ -54,8 +55,55 @@ def row_count(dv, entity_set):
         return None
 
 
+CRM_SUFFIX_REGION = {"crm": "unitedstates", "crm2": "southamerica", "crm3": "canada", "crm4": "europe",
+                     "crm5": "asia", "crm6": "australia", "crm7": "japan", "crm8": "india",
+                     "crm10": "korea", "crm11": "unitedkingdom", "crm12": "france"}
+
+
+def environment_info(dv):
+    """Settings needed to recreate an equivalent environment (best effort; every part may be missing)."""
+    info = {}
+    try:
+        org = dv.get("organizations?$select=name,languagecode,localeid,_basecurrencyid_value,        basecurrencyprecision")["value"][0]
+        info.update({"organization_name": org.get("name"),
+                     "language_code": org.get("languagecode"), "locale_id": org.get("localeid")})
+        cid = org.get("_basecurrencyid_value")
+        if cid:
+            c = dv.get("transactioncurrencies(%s)?$select=isocurrencycode,currencyname,currencysymbol,currencyprecision" % cid)
+            info["currency"] = {"code": c.get("isocurrencycode"), "name": c.get("currencyname"),
+                                "symbol": c.get("currencysymbol"), "precision": c.get("currencyprecision")}
+    except Exception as e:
+        info["organization_error"] = str(e)[:200]
+    m = re.match(r"https://([^.]+)\.(crm\d*)\.dynamics\.com", dv.url, re.I)
+    if m:
+        info["domain"] = m.group(1)
+        info["region"] = CRM_SUFFIX_REGION.get(m.group(2).lower())  # fallback; overridden by the admin API below
+    try:
+        from dv import get_token
+        import requests
+        r = requests.get("https://api.bap.microsoft.com/providers/Microsoft.BusinessAppPlatform/scopes/admin/environments"
+                         "?api-version=2021-04-01&$expand=properties.linkedEnvironmentMetadata",
+                         headers={"Authorization": "Bearer " + get_token("https://api.bap.microsoft.com")}, timeout=120)
+        r.raise_for_status()
+        for e in r.json().get("value", []):
+            p = e.get("properties", {})
+            lm = p.get("linkedEnvironmentMetadata") or {}
+            if (lm.get("instanceUrl") or "").rstrip("/").lower() == dv.url.lower():
+                info.update({"name": p.get("displayName"), "type": p.get("environmentSku"), "region": e.get("location"),
+                             "azure_region": p.get("azureRegion"), "environment_id": e.get("name"),
+                             "domain": lm.get("domainName") or info.get("domain"),
+                             "security_group_id": lm.get("securityGroupId"),
+                             "currency_code": (lm.get("currency") or {}).get("code"),
+                             "language_code": lm.get("baseLanguage") or info.get("language_code")})
+                break
+    except Exception as e:
+        info["admin_api_error"] = str(e)[:200]
+    return info
+
+
 def discover(dv, count_rows=True):
     inv = {"environment": dv.url}
+    inv["environment_info"] = environment_info(dv)
     org = dv.get("organizations?$select=name,languagecode,organizationid")["value"][0]
     inv["organization"] = {k: v for k, v in org.items() if not k.startswith("@")}
     try:

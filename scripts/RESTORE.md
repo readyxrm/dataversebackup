@@ -21,7 +21,7 @@ Run commands from the repo root. Replace `<URL>` with the new environment URL.
 - Verify with `pac org who`. STOP if it is not the intended environment.
 
 ## 2. Create the environment (skip if one exists)
-`python tools/dvbackup/restore.py create-env --name "<NAME>" --type Sandbox --region <unitedstates|europe|...> --currency <ISO> --language <LCID> --domain <subdomain>`
+`python tools/dvbackup/restore.py create-env --name "<NAME>" --domain <subdomain>` – type, region (geo), currency and language default to the source environment recorded in `manifest.json` (`environment_info`); override with `--type`, `--region <unitedstates|europe|...>`, `--currency <ISO>`, `--language <LCID>`.
 - Requires Power Platform admin rights and Dataverse capacity. Use `pac admin list-regions`/`pac admin list` to check names.
 - **Currency and base language cannot be changed later; match the source** (`settings/organization.json`: `languagecode`, base currency).
 - Different geo: some features (AI/Copilot, certain connectors) may be unavailable; note and continue.
